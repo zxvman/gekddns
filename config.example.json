@@ -1,0 +1,39 @@
+{
+  "general": {
+    "proxy": "",
+    "urls": [
+      "https://ipv6.icanhazip.com",
+      "https://6.ipw.cn",
+      "https://v6.ipv6-test.com/api/myip.php"
+    ]
+  },
+  "service": {
+    "cf": {
+      "provider": "cloudflare",
+      "token": "你的 Cloudflare API Token",
+      "zone_id": "",
+      "ttl": 180,
+      "proxied": false,
+      "use_proxy": false
+    },
+    "ali": {
+      "provider": "aliyun",
+      "access_key_id": "你的 AccessKey ID",
+      "access_key_secret": "你的 AccessKey Secret",
+      "ttl": 600,
+      "use_proxy": false
+    }
+  },
+  "apply": [
+    {
+      "interface": "vtnet0",
+      "service": "cf",
+      "domain": ["www.example.com", "home.example.com"]
+    },
+    {
+      "interface": "vtnet0",
+      "service": "ali",
+      "domain": "www.example.cn"
+    }
+  ]
+}
