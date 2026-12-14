@@ -12,6 +12,7 @@
 namespace config {
 
 inline constexpr std::string_view CACHE_FILENAME = "cache.lastip";
+inline constexpr std::string_view REFRESH_CACHE_FILENAME = "cache.refresh.json";
 inline constexpr std::string_view ZONEID_CACHE_FILENAME = "cache.zoneid.json";
 inline constexpr int DEFAULT_CLOUDFLARE_TTL = 180;
 inline constexpr int DEFAULT_ALIYUN_TTL = 600;
@@ -85,5 +86,6 @@ struct Config {
                                         std::string_view zone,
                                         std::string_view zone_id);
 [[nodiscard]] std::filesystem::path get_zone_id_cache_path(const std::filesystem::path& cache_file_path);
+[[nodiscard]] std::filesystem::path get_refresh_cache_path(const std::filesystem::path& cache_file_path);
 
 } // namespace config

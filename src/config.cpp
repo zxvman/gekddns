@@ -698,6 +698,10 @@ fs::path get_zone_id_cache_path(const fs::path& cache_file_path) {
     return cache_file_path.parent_path() / ZONEID_CACHE_FILENAME;
 }
 
+fs::path get_refresh_cache_path(const fs::path& cache_file_path) {
+    return cache_file_path.parent_path() / REFRESH_CACHE_FILENAME;
+}
+
 std::map<std::string, std::string> read_zone_id_cache(const fs::path& path) {
     std::ifstream file{path};
     std::map<std::string, std::string> zone_ids;

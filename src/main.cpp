@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <iostream>
@@ -63,6 +64,15 @@ std::vector<std::string> split_csv(std::string_view csv) {
         if (!url.empty()) urls.push_back(std::move(url));
     }
     return urls;
+}
+
+std::string format_elapsed(std::int64_t seconds) {
+    if (seconds < 0) seconds = 0;
+    const std::int64_t hours = seconds / 3600;
+    const std::int64_t minutes = (seconds % 3600) / 60;
+    if (hours > 0) return std::format("{}h{}m", hours, minutes);
+    if (minutes > 0) return std::format("{}m", minutes);
+    return std::format("{}s", seconds);
 }
 
 UpdateResult update_cloudflare_record(const config::Config& cfg,
@@ -274,10 +284,12 @@ int run_cmd(const std::filesystem::path& config_path,
 
     const auto cache_file = config::get_cache_file_path(abs_config, base_dir);
     const auto zone_id_cache_file = config::get_zone_id_cache_path(cache_file);
+    const auto refresh_cache_file = config::get_refresh_cache_path(cache_file);
     std::vector<std::string> ids;
     ids.reserve(cfg.sources.size());
     for (const auto& src : cfg.sources) ids.push_back(src.id);
     auto ip_cache = cache::load_source_ip_cache(cache_file, ids, orig_count);
+    auto refresh_cache = cache::load_refresh_cache(refresh_cache_file);
 
     const auto run_start = std::chrono::steady_clock::now();
     int exit_code = 0;
@@ -309,12 +321,20 @@ int run_cmd(const std::filesystem::path& config_path,
         logger::info("Current IPv6 address: source={} ip={}", src.id, found.ip);
 
         const std::string last_ip = ip_cache.get(src.id);
-        if (!ignore_cache && !last_ip.empty() && last_ip == found.ip) {
+        const std::int64_t now = cache::unix_now_seconds();
+        const auto last_refresh = refresh_cache.get(src.id);
+        if (cache::should_skip_update(ignore_cache, last_ip, found.ip, last_refresh, now)) {
             logger::success("Done: source={} IPv6 {} is unchanged, DNS update skipped", src.id, found.ip);
             ++source_ok;
             continue;
         }
-        if (!ignore_cache && !last_ip.empty()) {
+        if (!ignore_cache && !last_ip.empty() && last_ip == found.ip) {
+            const std::string elapsed = (last_refresh && now >= *last_refresh)
+                                            ? format_elapsed(now - *last_refresh)
+                                            : std::string{"never"};
+            logger::info("Force refresh due: source={} elapsed={} interval=6h, bypassing cache",
+                         src.id, elapsed);
+        } else if (!ignore_cache && !last_ip.empty()) {
             logger::info("IP changed from {} to {}", last_ip, found.ip);
         }
 
@@ -326,9 +346,12 @@ int run_cmd(const std::filesystem::path& config_path,
         } else {
             logger::error("Done: source={} {} record(s) updated, {} failed", src.id, success_count, fail_count);
         }
-        if (success_count > 0 && !ignore_cache) {
+        if (!ignore_cache && fail_count == 0 && success_count > 0) {
             if (!ip_cache.put(src.id, found.ip)) {
                 logger::warning("Warning: failed to write cache file");
+            }
+            if (!refresh_cache.put(src.id, cache::unix_now_seconds())) {
+                logger::warning("Warning: failed to write refresh cache file");
             }
         }
         if (fail_count > 0) {

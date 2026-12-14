@@ -2,6 +2,7 @@
 
 #include "text.hpp"
 
+#include <chrono>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -112,6 +113,89 @@ SourceIPCache load_source_ip_cache(const std::filesystem::path& path,
         cache.ips[source_ids.front()] = data.last_ip;
     }
     return cache;
+}
+
+std::optional<std::int64_t> RefreshCache::get(std::string_view id) const {
+    const auto it = timestamps.find(std::string{id});
+    if (it == timestamps.end()) return std::nullopt;
+    return it->second;
+}
+
+bool RefreshCache::put(std::string_view id, std::int64_t unix_seconds) {
+    timestamps[std::string{id}] = unix_seconds;
+    nlohmann::json obj = nlohmann::json::object();
+    for (const auto& [key, timestamp] : timestamps) obj[key] = timestamp;
+
+    const std::filesystem::path tmp_path = path.parent_path() / (path.filename().string() + ".tmp");
+    {
+        std::ofstream file{tmp_path, std::ios::trunc};
+        if (!file.is_open()) return false;
+        file << obj.dump() << '\n';
+        file.close();
+        if (!file) {
+            std::error_code ec;
+            std::filesystem::remove(tmp_path, ec);
+            return false;
+        }
+    }
+    if (chmod(tmp_path.c_str(), S_IRUSR | S_IWUSR) != 0) {
+        std::error_code ec;
+        std::filesystem::remove(tmp_path, ec);
+        return false;
+    }
+    std::error_code ec;
+    std::filesystem::rename(tmp_path, path, ec);
+    if (ec) {
+        std::filesystem::remove(tmp_path, ec);
+        return false;
+    }
+    return true;
+}
+
+RefreshCache load_refresh_cache(const std::filesystem::path& path) {
+    RefreshCache cache;
+    cache.path = path;
+
+    std::ifstream file{path};
+    if (!file.is_open()) return cache;
+    std::string raw((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    try {
+        const auto parsed = nlohmann::json::parse(raw);
+        if (!parsed.is_object()) return cache;
+        for (auto it = parsed.begin(); it != parsed.end(); ++it) {
+            if (!it.value().is_number_integer()) continue;
+            try {
+                const auto value = it.value().get<std::int64_t>();
+                if (value >= 0) cache.timestamps.emplace(it.key(), value);
+            } catch (const nlohmann::json::exception&) {
+            }
+        }
+    } catch (const nlohmann::json::exception&) {
+        cache.timestamps.clear();
+    }
+    return cache;
+}
+
+std::int64_t unix_now_seconds() {
+    const auto now = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch());
+    return static_cast<std::int64_t>(now.count());
+}
+
+bool force_refresh_due(std::optional<std::int64_t> last_success_at, std::int64_t now) {
+    if (!last_success_at || *last_success_at < 0) return true;
+    if (now < *last_success_at) return false;
+    return now - *last_success_at >= FORCE_REFRESH_INTERVAL_SECONDS;
+}
+
+bool should_skip_update(bool ignore_cache,
+                        std::string_view last_ip,
+                        std::string_view current_ip,
+                        std::optional<std::int64_t> last_success_at,
+                        std::int64_t now) {
+    if (ignore_cache) return false;
+    if (last_ip.empty() || last_ip != current_ip) return false;
+    return !force_refresh_due(last_success_at, now);
 }
 
 } // namespace cache

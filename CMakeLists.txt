@@ -154,5 +154,10 @@ target_include_directories(config_parse_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 target_link_libraries(config_parse_test PRIVATE nlohmann_json::nlohmann_json)
 add_test(NAME config_parse_test COMMAND config_parse_test)
 
+add_executable(cache_refresh_test tests/cache_refresh_test.cpp src/cache.cpp)
+target_include_directories(cache_refresh_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(cache_refresh_test PRIVATE nlohmann_json::nlohmann_json)
+add_test(NAME cache_refresh_test COMMAND cache_refresh_test)
+
 # ─── Install ───────────────────────────────────────────────────────────────────
 install(TARGETS gekddns DESTINATION bin)
