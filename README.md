@@ -25,7 +25,7 @@ cp config.example.json config.json
 
 ## 文档
 
-完整用法见 [wiki 文档目录](wiki/README.md)：
+完整用法见 [wiki 文档目录](wiki/catalog.md)：
 
 - [构建](wiki/build.md)
 - [配置](wiki/configuration.md)

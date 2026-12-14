@@ -69,4 +69,4 @@ TTL、橙云、zone、`use_proxy` 写在 `service` 里。要换一套参数就�
 
 netns 配置示例与详细说明见 [网络命名空间](netns.md)。
 
-[返回文档目录](README.md)
+[返回文档目录](catalog.md)

@@ -17,4 +17,4 @@ sudo pkg install nlohmann-json argparse
 
 调试构建可以打开 AddressSanitizer 和 UBSan：`cmake -B build-asan -DENABLE_SANITIZERS=ON && cmake --build build-asan`。
 
-[返回文档目录](README.md)
+[返回文档目录](catalog.md)
